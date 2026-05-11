@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LifeSim City</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gold:#f5c518;--neon:#00d4ff;--green:#00e676;--red:#ff4757;--purple:#a855f7;
+  --panel:rgba(5,9,20,.96);--border:rgba(255,255,255,.09);--text:#ddeeff;--muted:#5a7090;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+html,body{width:100%;height:100dvh;overflow:hidden;background:#060e18;font-family:'Nunito',sans-serif;color:var(--text);}
+
+/* ── WELCOME ── */
+#welcome{position:fixed;inset:0;z-index:900;background:radial-gradient(ellipse at 50% 35%,#0c1e3a,#020508);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;transition:opacity .5s;}
+#welcome.out{opacity:0;pointer-events:none;}
+.wlogo{font-family:'Orbitron',monospace;font-size:30px;font-weight:900;letter-spacing:4px;
+  background:linear-gradient(135deg,#00d4ff,#a855f7,#f5c518);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 18px rgba(0,212,255,.4));margin-bottom:4px;}
+.wsub{font-family:'Orbitron',monospace;font-size:8px;letter-spacing:6px;color:var(--muted);margin-bottom:16px;}
+.wprev{width:100%;max-width:300px;height:140px;border-radius:12px;overflow:hidden;border:1px solid rgba(0,212,255,.2);margin-bottom:16px;box-shadow:0 0 30px rgba(0,212,255,.12);}
+.wprev img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;}
+.wcards{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;max-width:290px;margin-bottom:18px;}
+.wcard{background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.1);border-radius:11px;padding:10px 8px;font-size:10px;font-weight:700;line-height:1.5;}
+.wcard em{font-size:18px;display:block;margin-bottom:3px;font-style:normal;}
+.btnplay{font-family:'Orbitron',monospace;font-size:11px;font-weight:900;letter-spacing:3px;
+  background:linear-gradient(135deg,#00d4ff,#0066bb);color:#000;border:none;border-radius:50px;
+  padding:13px 40px;cursor:pointer;box-shadow:0 0 28px rgba(0,212,255,.5);transition:transform .15s;}
+.btnplay:active{transform:scale(.93);}
+
+/* ── HUD ── */
+#hud{position:fixed;top:0;left:0;right:0;z-index:200;
+  background:linear-gradient(180deg,rgba(5,9,20,.97) 60%,transparent);padding:8px 10px 14px;}
+.hud1{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.hava{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#f5c518,#ff6b35);
+  display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid rgba(245,197,24,.35);flex-shrink:0;}
+.hname{font-family:'Orbitron',monospace;font-size:8px;font-weight:700;letter-spacing:.8px;}
+.hday{font-size:9px;color:var(--muted);margin-top:1px;}
+.hmoney{margin-left:auto;display:flex;align-items:center;gap:4px;background:rgba(245,197,24,.08);
+  border:1px solid rgba(245,197,24,.2);border-radius:50px;padding:4px 10px;}
+.hcoins{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:var(--gold);}
+.hclock{font-family:'Orbitron',monospace;font-size:11px;color:var(--neon);margin-left:6px;}
+.hdn{font-size:8px;color:var(--muted);}
+.hbars{display:flex;gap:7px;}
+.hbw{flex:1;}
+.hbt{display:flex;justify-content:space-between;margin-bottom:3px;}
+.hbl{font-size:8px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.hbp{font-size:8px;font-weight:800;}
+.hbbg{height:5px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;}
+.hbf{height:100%;border-radius:99px;transition:width .5s ease;}
+.hbf.f{background:linear-gradient(90deg,#ff6b35,#f5c518);}
+.hbf.e{background:linear-gradient(90deg,#00d4ff,#0066bb);}
+
+/* ── MAP ── */
+#mapwrap{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
+#mapwrap:active{cursor:grabbing;}
+#maplayer{position:absolute;transform-origin:0 0;width:1402px;height:1122px;}
+#maplayer img{position:absolute;top:0;left:0;width:1402px;height:1122px;pointer-events:none;}
+
+/* ── ZONES ── */
+.zone{position:absolute;border-radius:10px;cursor:pointer;border:2px solid transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5px;
+  transition:border-color .18s,background .18s;}
+.zone:active{transform:scale(.96);}
+.zone.hl{border-color:rgba(245,197,24,.85);box-shadow:0 0 0 3px rgba(245,197,24,.2),0 0 18px rgba(245,197,24,.35);background:rgba(245,197,24,.06);}
+.zone:hover{background:rgba(255,255,255,.04);}
+.zlbl{background:rgba(5,9,20,.88);border:1px solid rgba(255,255,255,.12);border-radius:7px;
+  padding:2px 7px;font-size:9px;font-weight:900;color:#fff;white-space:nowrap;pointer-events:none;backdrop-filter:blur(4px);}
+.zico{font-size:14px;margin-bottom:1px;pointer-events:none;}
+
+/* ── PLAYER ── */
+#player{position:fixed;pointer-events:none;z-index:150;
+  transition:left .42s cubic-bezier(.25,.8,.25,1),top .42s cubic-bezier(.25,.8,.25,1);}
+.pring{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;
+  border:2px solid rgba(245,197,24,.5);animation:pra 1.8s ease-out infinite;}
+@keyframes pra{0%{transform:translateX(-50%) scale(.4);opacity:.9}100%{transform:translateX(-50%) scale(2.2);opacity:0}}
+.pbody{width:34px;height:34px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#fffbe0,#f5c518 55%,#a07000);
+  border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:17px;
+  box-shadow:0 0 0 5px rgba(245,197,24,.25),0 0 16px rgba(245,197,24,.6);animation:pbob 2.2s ease-in-out infinite;}
+@keyframes pbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.pshadow{width:17px;height:4px;border-radius:50%;background:rgba(0,0,0,.4);margin:2px auto 0;}
+
+/* ── NAV ── */
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:linear-gradient(0deg,rgba(5,9,20,.97) 65%,transparent);padding:7px 8px 14px;}
+.navg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;}
+.nb{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:7px 2px 5px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:8px;font-weight:800;color:var(--muted);transition:all .16s;}
+.nb .ni{font-size:18px;}
+.nb:active{transform:scale(.9);}
+.nb.on{background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.3);color:var(--neon);}
+
+/* ── TICKER ── */
+#ticker{position:fixed;bottom:58px;left:0;right:0;z-index:190;height:22px;overflow:hidden;
+  background:rgba(5,9,20,.92);border-top:1px solid rgba(0,212,255,.07);display:flex;align-items:center;}
+.tki{display:flex;gap:24px;white-space:nowrap;animation:tks 28s linear infinite;}
+@keyframes tks{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.tm{font-size:9px;font-weight:600;}
+.tn{color:var(--neon);}
+.tx{color:var(--muted);}
+
+/* ── CHIP ── */
+#chip{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:180;
+  background:rgba(5,9,20,.9);border:1px solid rgba(0,212,255,.2);border-radius:50px;
+  padding:5px 14px;font-size:10px;font-weight:700;color:var(--neon);
+  opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;}
+#chip.show{opacity:1;}
+
+/* ── ZOOM ── */
+#zbts{position:fixed;right:8px;bottom:100px;z-index:200;display:flex;flex-direction:column;gap:5px;}
+.zb{width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:rgba(5,9,20,.9);
+  color:var(--text);font-size:17px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.zb:active{transform:scale(.9);background:rgba(0,212,255,.12);}
+
+/* ── TOAST ── */
+#toast{position:fixed;top:76px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:500;
+  background:rgba(5,9,20,.96);border:1px solid rgba(0,212,255,.2);border-radius:50px;
+  padding:6px 16px;font-size:11px;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;transition:all .22s;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ── SLEEP ── */
+#slp{position:fixed;inset:0;z-index:600;background:rgba(0,0,6,0);display:flex;align-items:center;justify-content:center;pointer-events:none;transition:background .5s;}
+#slp.on{background:rgba(0,0,6,.95);pointer-events:all;}
+.slpb{opacity:0;transition:opacity .4s;text-align:center;}
+#slp.on .slpb{opacity:1;}
+.slpz{font-size:48px;animation:slpzz 1.6s ease-in-out infinite;}
+@keyframes slpzz{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.slpt{font-family:'Orbitron',monospace;font-size:10px;color:var(--neon);margin-top:12px;letter-spacing:2px;}
+
+/* ══════════════════════════════════════════
+   MINIGAME OVERLAY
+══════════════════════════════════════════ */
+#mgOverlay{position:fixed;inset:0;z-index:700;background:rgba(3,6,14,.97);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding-top:20px;opacity:0;pointer-events:none;transition:opacity .25s;}
+#mgOverlay.show{opacity:1;pointer-events:all;}
+
+.mg-hdr{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin-bottom:12px;}
+.mg-title{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:var(--text);}
+.mg-close{background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:8px;
+  padding:5px 12px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer;}
+.mg-close:active{transform:scale(.93);}
+
+.mg-desc{font-size:11px;color:var(--muted);margin-bottom:10px;text-align:center;padding:0 20px;}
+
+.mg-timer-bar{width:90%;max-width:380px;height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-bottom:14px;}
+.mg-timer-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--neon));transition:width .1s linear;}
+
+.mg-score{font-family:'Orbitron',monospace;font-size:12px;color:var(--gold);margin-bottom:8px;}
+
+/* ── MATCH3 ── */
+#mg-match3{display:flex;flex-direction:column;align-items:center;width:100%;}
+.m3-grid{display:grid;gap:4px;margin:0 auto;}
+.m3-cell{border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:26px;transition:transform .1s,box-shadow .15s;border:2px solid transparent;}
+.m3-cell:active{transform:scale(.88);}
+.m3-cell.selected{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3);transform:scale(1.08);}
+.m3-cell.matched{animation:m3pop .3s ease forwards;}
+@keyframes m3pop{0%{transform:scale(1.3)}100%{transform:scale(0);opacity:0}}
+
+/* ── RHYTHM/WORK ── */
+#mg-rhythm{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 16px;}
+.rhy-track{width:100%;max-width:380px;height:80px;background:rgba(255,255,255,.04);border:1px solid var(--border);
+  border-radius:12px;position:relative;overflow:hidden;margin-bottom:12px;}
+.rhy-line{position:absolute;top:0;bottom:0;width:3px;background:rgba(0,212,255,.6);left:22%;border-radius:99px;}
+.rhy-note{position:absolute;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:700;animation:noteSlide var(--spd,2s) linear forwards;}
+@keyframes noteSlide{0%{left:100%}100%{left:-60px}}
+.rhy-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:380px;}
+.rhy-btn{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;
+  padding:14px 4px;font-size:20px;cursor:pointer;transition:all .12s;text-align:center;}
+.rhy-btn:active{transform:scale(.88);background:rgba(0,212,255,.15);border-color:var(--neon);}
+.rhy-btn.hit{background:rgba(0,230,118,.15);border-color:var(--green);}
+.rhy-feedback{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;height:28px;margin-bottom:6px;}
+
+/* ── CATCH ── */
+#mg-catch{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 12px;}
+.catch-arena{width:100%;max-width:380px;height:220px;background:linear-gradient(180deg,rgba(0,20,50,.5),rgba(0,10,30,.8));
+  border:1px solid var(--border);border-radius:12px;position:relative;overflow:hidden;margin-bottom:12px;touch-action:none;}
+.catch-item{position:absolute;font-size:28px;animation:fall var(--spd,2s) linear forwards;}
+@keyframes fall{0%{top:-40px}100%{top:240px}}
+.catch-basket{position:absolute;bottom:6px;width:64px;height:32px;border-radius:10px;
+  background:linear-gradient(135deg,#f59e0b,#b45309);
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+  border:2px solid #fbbf24;box-shadow:0 0 12px rgba(245,158,11,.4);
+  transition:left .06s linear;}
+.catch-left-btn,.catch-right-btn{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border);
+  border-radius:12px;padding:14px 4px;font-size:22px;cursor:pointer;text-align:center;transition:all .12s;}
+.catch-left-btn:active,.catch-right-btn:active{background:rgba(0,212,255,.12);transform:scale(.93);}
+
+/* ── BOLT TAPPING ── */
+#mg-bolt{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 16px;}
+.bolt-target{width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#475569,#1e293b);
+  display:flex;align-items:center;justify-content:center;font-size:54px;
+  border:4px solid #475569;box-shadow:0 0 0 0 rgba(245,197,24,.5);
+  cursor:pointer;margin:10px 0 14px;transition:transform .08s;}
+.bolt-target:active{transform:scale(.92);}
+.bolt-target.flash{box-shadow:0 0 0 20px rgba(245,197,24,0);animation:boltFlash .25s ease-out;}
+@keyframes boltFlash{0%{box-shadow:0 0 0 0 rgba(245,197,24,.7)}100%{box-shadow:0 0 0 28px rgba(245,197,24,0)}}
+.bolt-progress{width:90%;max-width:300px;height:18px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;}
+.bolt-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#f5c518,#ff8c00);transition:width .15s;}
+.bolt-label{font-size:11px;color:var(--muted);margin-top:6px;}
+
+/* ── BANK QUIZ ── */
+#mg-quiz{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 16px;}
+.quiz-q{font-size:15px;font-weight:800;color:var(--text);text-align:center;margin-bottom:18px;line-height:1.5;}
+.quiz-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:360px;}
+.quiz-opt{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:12px;
+  padding:14px 8px;font-size:13px;font-weight:800;cursor:pointer;transition:all .15s;color:var(--text);text-align:center;}
+.quiz-opt:active{transform:scale(.95);}
+.quiz-opt.correct{background:rgba(0,230,118,.15);border-color:var(--green);color:var(--green);}
+.quiz-opt.wrong{background:rgba(255,71,87,.15);border-color:var(--red);color:var(--red);}
+
+/* ── RESULT SCREEN ── */
+.mg-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;}
+.mg-res-icon{font-size:52px;}
+.mg-res-title{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;}
+.mg-res-sub{font-size:13px;color:var(--muted);text-align:center;}
+.mg-res-reward{font-family:'Orbitron',monospace;font-size:22px;color:var(--gold);}
+.mg-res-btn{background:linear-gradient(135deg,#00d4ff,#0066bb);color:#000;border:none;border-radius:50px;
+  padding:13px 36px;font-family:'Orbitron',monospace;font-size:12px;font-weight:900;cursor:pointer;margin-top:8px;}
+.mg-res-btn:active{transform:scale(.93);}
+</style>
+</head>
+<body>
+
+<!-- WELCOME -->
+<div id="welcome">
+  <div class="wlogo">LIFE SIM</div>
+  <div class="wsub">CITY · MINI GAMES</div>
+  <div class="wprev"><img src="city-map.png" alt="city"></div>
+  <div class="wcards">
+    <div class="wcard"><em>🎮</em>Мини-игры в каждом здании</div>
+    <div class="wcard"><em>🪙</em>Зарабатывай монеты</div>
+    <div class="wcard"><em>🍔</em>Следи за едой и энергией</div>
+    <div class="wcard"><em>🏆</em>Стань богачом!</div>
+  </div>
+  <button class="btnplay" onclick="startGame()">ВОЙТИ В ГОРОД</button>
+</div>
+
+<!-- SLEEP -->
+<div id="slp">
+  <div class="slpb">
+    <div class="slpz">😴</div>
+    <div class="slpt">РЕЖИМ СНА<br><small id="slpinfo" style="font-size:9px;color:#3a5070;font-family:'Nunito',sans-serif;letter-spacing:0"></small></div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud1">
+    <div class="hava">😊</div>
+    <div><div class="hname" id="hname">ИГРОК</div><div class="hday">День <span id="hday">1</span></div></div>
+    <div class="hmoney"><span style="font-size:15px">🪙</span><span class="hcoins" id="hcoins">1500</span></div>
+    <div style="margin-left:6px;display:flex;flex-direction:column;align-items:flex-end;gap:1px">
+      <div class="hclock" id="hclock">08:00</div>
+      <div class="hdn" id="hdn">☀️ ДЕНЬ</div>
+    </div>
+  </div>
+  <div class="hbars">
+    <div class="hbw"><div class="hbt"><span class="hbl">🍔 Еда</span><span class="hbp" id="fpct" style="color:#f5c518">80%</span></div><div class="hbbg"><div class="hbf f" id="fbar" style="width:80%"></div></div></div>
+    <div class="hbw"><div class="hbt"><span class="hbl">⚡ Энергия</span><span class="hbp" id="epct" style="color:#00d4ff">90%</span></div><div class="hbbg"><div class="hbf e" id="ebar" style="width:90%"></div></div></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="mapwrap">
+  <div id="maplayer">
+    <img src="city-map.png" alt="map" draggable="false">
+  </div>
+  <div id="player"><div class="pring"></div><div class="pbody">😊</div><div class="pshadow"></div></div>
+</div>
+
+<!-- CHIP -->
+<div id="chip">→ <span id="chipname">...</span></div>
+
+<!-- TICKER -->
+<div id="ticker"><div class="tki" id="tki"></div></div>
+
+<!-- ZOOM -->
+<div id="zbts"><button class="zb" onclick="doZoom(1)">+</button><button class="zb" onclick="doZoom(-1)">−</button></div>
+
+<!-- NAV -->
+<div id="nav">
+  <div class="navg">
+    <button class="nb" onclick="navGo('office')"><span class="ni">💼</span>РАБОТА</button>
+    <button class="nb" onclick="navGo('cafe')"><span class="ni">☕</span>КАФЕ</button>
+    <button class="nb" onclick="navGo('market')"><span class="ni">🛒</span>МАГАЗИН</button>
+    <button class="nb" onclick="navGo('home')"><span class="ni">🏠</span>ДОМ</button>
+    <button class="nb" onclick="navGo('bank')"><span class="ni">🏦</span>БАНК</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ══════════ MINIGAME OVERLAY ══════════ -->
+<div id="mgOverlay">
+  <div class="mg-hdr">
+    <div class="mg-title" id="mg-title">МИНИ-ИГРА</div>
+    <button class="mg-close" onclick="closeMG()">✕ ВЫЙТИ</button>
+  </div>
+  <div class="mg-desc" id="mg-desc"></div>
+  <div class="mg-timer-bar"><div class="mg-timer-fill" id="mg-timer-fill" style="width:100%"></div></div>
+  <div class="mg-score" id="mg-score">Очки: 0</div>
+  <div id="mg-content"></div>
+</div>
+
+<script>
+// ══════════════════════════════
+// GAME STATE
+// ══════════════════════════════
+const G={
+  coins:1500,food:80,energy:90,
+  day:1,hour:8,minute:0,
+  current:'apt1',homeId:'apt1',
+  isSleeping:false,foodStock:0,
+  rentDue:7,rentCost:60,name:'ИГРОК',
+};
+
+// ══════════════════════════════
+// ZONES on 1402×1122 map
+// ══════════════════════════════
+const ZONES=[
+  // TOP ROW
+  {id:'biznes',  type:'office',  label:'БИЗ-ЦЕНТР',   icon:'🏢', x:50,  y:30,  w:220,h:190},
+  {id:'mall',    type:'cafe',    label:'ТЦ / КАФЕ',   icon:'🛍️', x:320, y:20,  w:230,h:200},
+  {id:'towers',  type:'apt',     label:'ЭЛ. БАШНИ',   icon:'🏙️', x:620, y:10,  w:270,h:210},
+  {id:'univer',  type:'edu',     label:'УНИВЕРСИТЕТ', icon:'🎓', x:970, y:20,  w:220,h:185},
+
+  // MID-LEFT
+  {id:'hospital',type:'hospital',label:'БОЛЬНИЦА',    icon:'🏥', x:30,  y:270, w:220,h:195},
+  {id:'park',    type:'park',    label:'ЦЕНТР. ПАРК', icon:'🌳', x:308, y:250, w:320,h:280},
+  {id:'restoran',type:'cafe',    label:'РЕСТОРАНЫ',   icon:'🍽️', x:700, y:265, w:210,h:195},
+  {id:'apt1',    type:'apt',     label:'КВАРТИРА',    icon:'🏠', x:955, y:260, w:240,h:200},
+
+  // MID-LOW
+  {id:'market',  type:'market',  label:'СУПЕРМАРКЕТ', icon:'🛒', x:30,  y:490, w:215,h:185},
+  {id:'autosalon',type:'carserv',label:'АВТОСАЛОН',   icon:'🚗', x:290, y:485, w:205,h:185},
+  {id:'servis',  type:'carserv', label:'АВТОСЕРВИС',  icon:'🔧', x:535, y:480, w:215,h:195},
+  {id:'zavod',   type:'office',  label:'ЗАВОД',       icon:'🏭', x:800, y:460, w:310,h:240},
+
+  // BOTTOM
+  {id:'bank',    type:'bank',    label:'БАНК',        icon:'🏦', x:30,  y:670, w:195,h:200},
+  {id:'offices', type:'office',  label:'ОФИСЫ',       icon:'💻', x:270, y:675, w:210,h:195},
+  {id:'sklad',   type:'carserv', label:'СКЛАДЫ',      icon:'📦', x:525, y:668, w:220,h:200},
+  {id:'neft',    type:'office',  label:'НЕФТЕБАЗА',   icon:'🛢️', x:800, y:670, w:290,h:220},
+
+  // WATERFRONT
+  {id:'harbor',  type:'park',    label:'ПРИЧАЛ',      icon:'⚓', x:25,  y:910, w:220,h:185},
+  {id:'beach',   type:'park',    label:'ПЛЯЖ',        icon:'🏖️', x:320, y:940, w:310,h:175},
+];
+
+function zone(id){return ZONES.find(z=>z.id===id);}
+function zoneCenter(id){const z=zone(id);return z?{x:z.x+z.w/2,y:z.y+z.h/2}:{x:200,y:400};}
+
+// ══════════════════════════════
+// BUILD ZONE HOTSPOTS
+// ══════════════════════════════
+function buildZones(){
+  const layer=document.getElementById('maplayer');
+  ZONES.forEach(z=>{
+    const el=document.createElement('div');
+    el.className='zone'+(z.id===G.homeId?' hl':'');
+    el.id='z-'+z.id;
+    el.style.cssText=`left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;`;
+    el.innerHTML=`<div class="zico">${z.icon}</div><div class="zlbl">${z.label}</div>`;
+    el.addEventListener('click',()=>!dragged&&onZoneClick(z.id));
+    layer.appendChild(el);
+  });
+}
+function refreshHomeHL(){
+  document.querySelectorAll('.zone').forEach(el=>el.classList.remove('hl'));
+  const el=document.getElementById('z-'+G.homeId);
+  if(el) el.classList.add('hl');
+}
+
+// ══════════════════════════════
+// MAP PAN / ZOOM
+// ══════════════════════════════
+const IMG_W=1402,IMG_H=1122;
+let mx=0,my=0,msc=1;
+let dragging=false,dragged=false,dsx=0,dsy=0,ddx=0,ddy=0;
+const mapwrap=document.getElementById('mapwrap');
+const maplayer=document.getElementById('maplayer');
+
+function applyTx(){maplayer.style.transform=`translate(${mx}px,${my}px) scale(${msc})`;}
+function clampTx(){
+  const vw=window.innerWidth,vh=window.innerHeight;
+  mx=Math.min(60,Math.max(vw-IMG_W*msc-60,mx));
+  my=Math.min(60,Math.max(vh-IMG_H*msc,my));
+}
+mapwrap.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;dragging=true;dragged=false;dsx=e.touches[0].clientX-mx;dsy=e.touches[0].clientY-my;},{passive:true});
+mapwrap.addEventListener('touchmove',e=>{if(!dragging||e.touches.length!==1)return;const nx=e.touches[0].clientX-dsx,ny=e.touches[0].clientY-dsy;if(Math.abs(nx-mx)>4||Math.abs(ny-my)>4)dragged=true;mx=nx;my=ny;clampTx();applyTx();syncPlayer(false);},{passive:true});
+mapwrap.addEventListener('touchend',()=>dragging=false);
+mapwrap.addEventListener('mousedown',e=>{dragging=true;dragged=false;dsx=e.clientX-mx;dsy=e.clientY-my;ddx=e.clientX;ddy=e.clientY;});
+window.addEventListener('mousemove',e=>{if(!dragging)return;if(Math.abs(e.clientX-ddx)>4||Math.abs(e.clientY-ddy)>4)dragged=true;mx=e.clientX-dsx;my=e.clientY-dsy;clampTx();applyTx();syncPlayer(false);});
+window.addEventListener('mouseup',()=>dragging=false);
+function doZoom(d){msc=Math.min(2,Math.max(.4,msc+d*.13));clampTx();applyTx();syncPlayer(false);}
+
+// ══════════════════════════════
+// PLAYER
+// ══════════════════════════════
+const playerEl=document.getElementById('player');
+function syncPlayer(tr=true){
+  const c=zoneCenter(G.current);
+  const px=c.x*msc+mx-17,py=c.y*msc+my-20;
+  playerEl.style.transition=tr?'left .42s cubic-bezier(.25,.8,.25,1),top .42s cubic-bezier(.25,.8,.25,1)':'none';
+  playerEl.style.left=px+'px';playerEl.style.top=py+'px';
+}
+function panTo(id,cb){
+  const c=zoneCenter(id);
+  const vw=window.innerWidth,vh=window.innerHeight;
+  const tx=vw/2-c.x*msc,ty=vh/2-c.y*msc;
+  const ox=mx,oy=my,dur=650,t0=performance.now();
+  document.getElementById('chip').classList.add('show');
+  document.getElementById('chipname').textContent=zone(id)?.label||'...';
+  function step(now){
+    const t=Math.min(1,(now-t0)/dur),e=t<.5?2*t*t:-1+(4-2*t)*t;
+    mx=ox+(tx-ox)*e;my=oy+(ty-oy)*e;clampTx();applyTx();syncPlayer(false);
+    if(t<1)requestAnimationFrame(step);
+    else{document.getElementById('chip').classList.remove('show');G.current=id;if(cb)cb();}
+  }
+  requestAnimationFrame(step);
+}
+
+// ══════════════════════════════
+// GAME LOOP
+// ══════════════════════════════
+function startLoop(){setInterval(tick,1000);}
+function tick(){
+  if(G.isSleeping)return;
+  G.minute+=10;
+  if(G.minute>=60){G.minute-=60;G.hour++;onHour();}
+  if(G.hour>=24){G.hour=0;G.day++;onDay();}
+  updateHUD();
+}
+function onHour(){
+  G.food=Math.max(0,G.food-3);G.energy=Math.max(0,G.energy-2);
+  if(G.food<=15&&G.food>5)toast('⚠️ Очень голоден!');
+  if(G.energy<=15&&G.energy>5)toast('⚠️ Нужен отдых!');
+}
+function onDay(){
+  G.rentDue--;
+  if(G.rentDue<=0){G.rentDue=7;if(G.coins>=G.rentCost){G.coins-=G.rentCost;toast(`🏠 Аренда: -${G.rentCost} 🪙`);}else toast('⛔ Нечем платить аренду!');}
+}
+function updateHUD(){
+  document.getElementById('hcoins').textContent=G.coins;
+  document.getElementById('hday').textContent=G.day;
+  const hh=String(G.hour).padStart(2,'0'),mm=String(G.minute).padStart(2,'0');
+  document.getElementById('hclock').textContent=`${hh}:${mm}`;
+  const isN=G.hour>=20||G.hour<6;
+  document.getElementById('hdn').textContent=isN?'🌙 НОЧЬ':G.hour>=18?'🌆 ВЕЧЕР':'☀️ ДЕНЬ';
+  const f=Math.max(0,Math.min(100,G.food)),en=Math.max(0,Math.min(100,G.energy));
+  document.getElementById('fbar').style.width=f+'%';document.getElementById('ebar').style.width=en+'%';
+  document.getElementById('fpct').textContent=Math.round(f)+'%';document.getElementById('epct').textContent=Math.round(en)+'%';
+  document.getElementById('fbar').style.background=f<25?'linear-gradient(90deg,#dc2626,#f87171)':'linear-gradient(90deg,#ff6b35,#f5c518)';
+  document.getElementById('ebar').style.background=en<25?'linear-gradient(90deg,#7c3aed,#a78bfa)':'linear-gradient(90deg,#00d4ff,#0066bb)';
+}
+
+// ══════════════════════════════
+// ZONE CLICK → MINIGAME
+// ══════════════════════════════
+function onZoneClick(id){
+  if(G.current===id){launchAction(id);return;}
+  panTo(id,()=>launchAction(id));
+}
+function navGo(type){
+  let t;
+  if(type==='home') t=zone(G.homeId);
+  else t=ZONES.find(z=>z.type===type);
+  if(!t){toast('Нет доступного места!');return;}
+  onZoneClick(t.id);
+}
+
+function launchAction(id){
+  const z=zone(id);if(!z) return;
+  switch(z.type){
+    case 'office':  launchRhythm(id); break;
+    case 'cafe':    launchMatch3(id); break;
+    case 'market':  launchCatch(id);  break;
+    case 'apt':     launchSleep(id);  break;
+    case 'bank':    launchQuiz(id);   break;
+    case 'carserv': launchBolt(id);   break;
+    case 'hospital':launchBolt(id,true); break;
+    case 'edu':     launchQuiz(id,true); break;
+    case 'park':    launchCatch(id,true); break;
+    default: toast('Здесь пока нечего делать'); break;
+  }
+}
+
+// ══════════════════════════════════════
+//   MINIGAME ENGINE
+// ══════════════════════════════════════
+let mgTimerInt=null,mgTimerVal=0,mgTimerMax=0;
+let mgActive=false;
+
+function openMG(title,desc){
+  document.getElementById('mg-title').textContent=title;
+  document.getElementById('mg-desc').textContent=desc;
+  document.getElementById('mg-score').textContent='Очки: 0';
+  document.getElementById('mg-content').innerHTML='';
+  document.getElementById('mgOverlay').classList.add('show');
+  mgActive=true;
+}
+function setMGTimer(seconds){
+  mgTimerMax=seconds*10;mgTimerVal=mgTimerMax;
+  document.getElementById('mg-timer-fill').style.width='100%';
+  document.getElementById('mg-timer-fill').style.background='linear-gradient(90deg,#00e676,#00d4ff)';
+}
+function startMGTimer(onEnd){
+  clearInterval(mgTimerInt);
+  mgTimerInt=setInterval(()=>{
+    mgTimerVal--;
+    const pct=mgTimerVal/mgTimerMax*100;
+    document.getElementById('mg-timer-fill').style.width=pct+'%';
+    if(pct<30) document.getElementById('mg-timer-fill').style.background='linear-gradient(90deg,#ff4757,#ff8c00)';
+    if(mgTimerVal<=0){clearInterval(mgTimerInt);onEnd();}
+  },100);
+}
+function stopMGTimer(){clearInterval(mgTimerInt);}
+function setMGScore(s){document.getElementById('mg-score').textContent='Очки: '+s;}
+function closeMG(){
+  stopMGTimer();
+  document.getElementById('mgOverlay').classList.remove('show');
+  document.getElementById('mg-content').innerHTML='';
+  mgActive=false;
+}
+function showMGResult(icon,title,sub,reward,onCollect){
+  stopMGTimer();
+  document.getElementById('mg-timer-fill').style.width='0%';
+  const c=document.getElementById('mg-content');
+  c.innerHTML=`
+    <div class="mg-result">
+      <div class="mg-res-icon">${icon}</div>
+      <div class="mg-res-title">${title}</div>
+      <div class="mg-res-sub">${sub}</div>
+      ${reward?`<div class="mg-res-reward">${reward}</div>`:''}
+      <button class="mg-res-btn" id="mg-collect-btn">ЗАБРАТЬ</button>
+    </div>`;
+  document.getElementById('mg-collect-btn').onclick=()=>{if(onCollect)onCollect();closeMG();};
+}
+
+// ══════════════════════════════════════
+//   🎵 RHYTHM GAME (Work)
+// ══════════════════════════════════════
+function launchRhythm(zid){
+  const z=zone(zid);
+  const isFactory=zid==='zavod';
+  openMG(isFactory?'🏭 РАБОТА НА ЗАВОДЕ':'💼 РАБОЧАЯ СМЕНА',
+    'Нажимай кнопку когда нота попадает в зону!');
+  setMGTimer(20);
+  let score=0,combo=0,noteSpeed=2200;
+  const emojis=isFactory?['⚙️','🔩','🔧','🏗️']:['💻','📊','📋','📧'];
+  const content=document.getElementById('mg-content');
+  content.innerHTML=`
+    <div id="mg-rhythm">
+      <div class="rhy-track" id="rhy-track">
+        <div class="rhy-line"></div>
+      </div>
+      <div class="rhy-feedback" id="rhy-fb" style="color:var(--neon);text-align:center"></div>
+      <div class="rhy-btns">
+        ${emojis.map((e,i)=>`<button class="rhy-btn" id="rhy-btn-${i}" onclick="rhyTap(${i})">${e}</button>`).join('')}
+      </div>
+    </div>`;
+
+  const activeNotes=[];
+  let noteInterval=null;
+
+  function spawnNote(){
+    const lane=Math.floor(Math.random()*4);
+    const note=document.createElement('div');
+    note.className='rhy-note';
+    note.style.setProperty('--spd',(noteSpeed/1000)+'s');
+    note.style.top='50%';note.style.backgroundColor=`hsl(${lane*90},70%,35%)`;
+    note.style.border=`2px solid hsl(${lane*90},80%,55%)`;
+    note.textContent=emojis[lane];note.dataset.lane=lane;
+    document.getElementById('rhy-track').appendChild(note);
+    const entry={el:note,lane,hit:false,spawned:Date.now(),duration:noteSpeed};
+    activeNotes.push(entry);
+    setTimeout(()=>{note.remove();const idx=activeNotes.indexOf(entry);if(idx>-1)activeNotes.splice(idx,1);},noteSpeed+100);
+  }
+
+  window.rhyTap=function(lane){
+    const now=Date.now();
+    // find closest note in this lane within hit window
+    const hitWindow=0.32; // fraction of track
+    const hitNotes=activeNotes.filter(n=>!n.hit&&n.lane===lane);
+    let best=null,bestScore=0;
+    hitNotes.forEach(n=>{
+      const progress=(now-n.spawned)/n.duration; // 0→1
+      // hit zone is at ~22% (left:22%)
+      const diff=Math.abs(progress-0.25);
+      if(diff<hitWindow&&diff<bestScore||best===null){best=n;bestScore=diff;}
+    });
+    const btn=document.getElementById('rhy-btn-'+lane);
+    if(best){
+      best.hit=true;best.el.remove();
+      const diff=bestScore;
+      let pts,txt,col;
+      if(diff<0.06){pts=100;txt='PERFECT! ✨';col='#f5c518';}
+      else if(diff<0.12){pts=60;txt='GOOD! 👍';col='#00e676';}
+      else{pts=20;txt='OK';col='#00d4ff';}
+      combo++;score+=pts*(combo>3?2:1);
+      setMGScore(score);
+      document.getElementById('rhy-fb').textContent=txt;
+      document.getElementById('rhy-fb').style.color=col;
+      btn.classList.add('hit');setTimeout(()=>btn.classList.remove('hit'),150);
+    } else {
+      combo=0;
+      document.getElementById('rhy-fb').textContent='MISS ❌';
+      document.getElementById('rhy-fb').style.color='var(--red)';
+    }
+  };
+
+  noteInterval=setInterval(()=>{spawnNote();if(noteSpeed>1200)noteSpeed-=30;},900);
+  startMGTimer(()=>{
+    clearInterval(noteInterval);
+    const reward=Math.floor(score/5)+80;
+    const energyCost=20;
+    showMGResult(score>500?'🏆':'💼',
+      score>500?'ОТЛИЧНАЯ РАБОТА!':'СМЕНА ОКОНЧЕНА',
+      `Очки: ${score} · Комбо: ${combo}x`,
+      `+${reward} 🪙  −${energyCost} ⚡`,
+      ()=>{G.coins+=reward;G.energy=Math.max(0,G.energy-energyCost);updateHUD();toast(`+${reward} 🪙 заработано!`);});
+  });
+}
+
+// ══════════════════════════════════════
+//   🍎 MATCH-3 (Cafe / Food)
+// ══════════════════════════════════════
+function launchMatch3(zid){
+  const z=zone(zid);
+  const isRest=zid==='restoran'||zid==='mall';
+  openMG(isRest?'🍽️ ГОТОВИМ БЛЮДО':'☕ КАФЕ — СОБЕРИ ИНГРЕДИЕНТЫ',
+    'Нажми 2 соседних одинаковых, чтобы совместить!');
+  setMGTimer(25);
+  const emojis=['🍅','🥕','🧅','🥩','🧀','🫑'];
+  const COLS=5,ROWS=6;
+  let grid=[],score=0,selected=null;
+
+  function makeGrid(){
+    grid=[];
+    for(let r=0;r<ROWS;r++){grid.push([]);for(let c=0;c<COLS;c++)grid[r].push(Math.floor(Math.random()*emojis.length));}
+  }
+  function render3(){
+    const size=Math.min(52,Math.floor((window.innerWidth-24)/COLS));
+    let html=`<div id="mg-match3"><div class="m3-grid" style="grid-template-columns:repeat(${COLS},${size}px)">`;
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      const val=grid[r][c];
+      const isSel=selected&&selected[0]===r&&selected[1]===c;
+      html+=`<div class="m3-cell${isSel?' selected':''}" style="width:${size}px;height:${size}px;background:rgba(${50+val*30},${20+val*25},${80+val*20},.5)" onclick="m3tap(${r},${c})">${val>=0?emojis[val]:''}</div>`;
+    }
+    html+='</div></div>';
+    document.getElementById('mg-content').innerHTML=html;
+  }
+
+  function checkMatches(){
+    let found=false;
+    const toRemove=new Set();
+    // horizontal
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS-2;c++){
+      if(grid[r][c]>=0&&grid[r][c]===grid[r][c+1]&&grid[r][c]===grid[r][c+2]){toRemove.add(`${r},${c}`);toRemove.add(`${r},${c+1}`);toRemove.add(`${r},${c+2}`);found=true;}
+    }
+    // vertical
+    for(let r=0;r<ROWS-2;r++) for(let c=0;c<COLS;c++){
+      if(grid[r][c]>=0&&grid[r][c]===grid[r+1][c]&&grid[r][c]===grid[r+2][c]){toRemove.add(`${r},${c}`);toRemove.add(`${r+1},${c}`);toRemove.add(`${r+2},${c}`);found=true;}
+    }
+    if(found){
+      toRemove.forEach(k=>{const[r,c]=k.split(',').map(Number);grid[r][c]=-1;});
+      score+=toRemove.size*15;setMGScore(score);
+      setTimeout(()=>{dropCells();render3();setTimeout(()=>checkMatches(),200);},200);
+    }
+    return found;
+  }
+  function dropCells(){
+    for(let c=0;c<COLS;c++){
+      let bottom=ROWS-1;
+      for(let r=ROWS-1;r>=0;r--){if(grid[r][c]>=0){grid[bottom][c]=grid[r][c];if(bottom!==r)grid[r][c]=-1;bottom--;}}
+      for(let r=bottom;r>=0;r--)grid[r][c]=Math.floor(Math.random()*emojis.length);
+    }
+  }
+
+  window.m3tap=function(r,c){
+    if(grid[r][c]<0)return;
+    if(!selected){selected=[r,c];render3();return;}
+    const[sr,sc]=selected;
+    if(sr===r&&sc===c){selected=null;render3();return;}
+    // swap
+    const tmp=grid[r][c];grid[r][c]=grid[sr][sc];grid[sr][sc]=tmp;
+    selected=null;
+    if(!checkMatches()){const t2=grid[r][c];grid[r][c]=grid[sr][sc];grid[sr][sc]=t2;}
+    render3();
+  };
+
+  makeGrid();checkMatches();render3();
+  startMGTimer(()=>{
+    const reward=Math.floor(score/4)+40;
+    const foodGain=Math.min(35,10+Math.floor(score/30));
+    showMGResult(score>200?'🏆':'🍕',score>200?'ШЕФ ПОВАРОМ!':'СОБРАНО!',
+      `Очки: ${score}`,`+${foodGain} 🍔  −${Math.floor(reward*.6)} 🪙`,
+      ()=>{G.food=Math.min(100,G.food+foodGain);G.coins=Math.max(0,G.coins-Math.floor(reward*.6));updateHUD();toast(`🍕 +${foodGain} 🍔 еда!`);});
+  });
+}
+
+// ══════════════════════════════════════
+//   🎯 CATCH GAME (Market / Park)
+// ══════════════════════════════════════
+function launchCatch(zid,isPark=false){
+  const z=zone(zid);
+  const title=isPark?'🌳 СОБЕРИ ЛИСТЬЯ':'🛒 ЛОВИМ ПРОДУКТЫ';
+  const desc=isPark?'Лови падающие листья и цветы!':'Перемещай корзину и лови продукты!';
+  openMG(title,desc);
+  setMGTimer(20);
+  const items=isPark?['🍁','🌸','🌿','🌼','🍀']:['🥦','🥕','🧀','🥚','🥩','🍎'];
+  let score=0,caught=0,missed=0;
+  let basketX=158;
+  const ARENA_W=360,BASKET_W=64;
+  const content=document.getElementById('mg-content');
+
+  content.innerHTML=`
+    <div id="mg-catch">
+      <div class="catch-arena" id="catch-arena"></div>
+      <div style="display:flex;gap:8px;width:100%;max-width:380px">
+        <button class="catch-left-btn" id="cleft" ontouchstart="basketMove(-1)" onmousedown="basketMove(-1)">◀</button>
+        <button class="catch-right-btn" id="cright" ontouchstart="basketMove(1)" onmousedown="basketMove(1)">▶</button>
+      </div>
+    </div>`;
+
+  const arena=document.getElementById('catch-arena');
+  const basket=document.createElement('div');
+  basket.className='catch-basket';
+  basket.textContent='🧺';basket.style.left=basketX+'px';
+  arena.appendChild(basket);
+
+  let moveDir=0,moveInt=null;
+  window.basketMove=function(dir){
+    moveDir=dir;
+    clearInterval(moveInt);
+    moveInt=setInterval(()=>{
+      basketX=Math.max(0,Math.min(ARENA_W-BASKET_W,basketX+dir*14));
+      basket.style.left=basketX+'px';
+    },30);
+  };
+  document.addEventListener('touchend',()=>{clearInterval(moveInt);moveDir=0;},{once:false,passive:true});
+  document.addEventListener('mouseup',()=>{clearInterval(moveInt);moveDir=0;});
+
+  let spawnInt=setInterval(()=>{
+    const item=document.createElement('div');
+    item.className='catch-item';
+    const spd=1.5+Math.random()*1.5;
+    item.style.setProperty('--spd',spd+'s');
+    item.style.left=Math.floor(Math.random()*(ARENA_W-36))+'px';
+    item.textContent=items[Math.floor(Math.random()*items.length)];
+    arena.appendChild(item);
+    // collision check
+    const cid=setInterval(()=>{
+      const itemRect=item.getBoundingClientRect();
+      const baskRect=basket.getBoundingClientRect();
+      if(itemRect.bottom>=baskRect.top&&itemRect.left<baskRect.right&&itemRect.right>baskRect.left){
+        score+=10;caught++;setMGScore(score);item.remove();clearInterval(cid);
+        basket.style.background='linear-gradient(135deg,#00e676,#00a854)';
+        setTimeout(()=>basket.style.background='linear-gradient(135deg,#f59e0b,#b45309)',200);
+      } else if(itemRect.top>220){missed++;item.remove();clearInterval(cid);}
+    },80);
+    setTimeout(()=>{item.remove();clearInterval(cid);},(spd+.2)*1000);
+  },700);
+
+  startMGTimer(()=>{
+    clearInterval(spawnInt);
+    const reward=isPark?0:Math.floor(score/2)+50;
+    const foodGain=isPark?0:Math.min(30,Math.floor(caught*3.5));
+    const energyGain=isPark?Math.min(25,Math.floor(caught*2.5)):0;
+    showMGResult(caught>8?'🏆':isPark?'🌿':'🛒',
+      caught>8?'ОТЛИЧНО!':'РЕЗУЛЬТАТ',
+      `Поймано: ${caught} · Упало: ${missed}`,
+      isPark?`+${energyGain} ⚡`:`−${reward} 🪙  +${foodGain} 🍔 в запас`,
+      ()=>{
+        if(isPark){G.energy=Math.min(100,G.energy+energyGain);}
+        else{if(G.coins>=reward){G.coins-=reward;G.foodStock+=Math.floor(caught/2);}else{G.coins=0;}}
+        updateHUD();toast(isPark?`🌳 +${energyGain} ⚡`:`🛒 Куплено ${Math.floor(caught/2)} дн.`);
+      });
+  });
+}
+
+// ══════════════════════════════════════
+//   🔩 BOLT TAP (Car Service / Hospital)
+// ══════════════════════════════════════
+function launchBolt(zid,isHospital=false){
+  const title=isHospital?'💊 ПРОЦЕДУРЫ':'🔧 РЕМОНТ';
+  const desc=isHospital?'Нажимай кнопку в ритм! Выполняй процедуры!':'Закручивай болты! Тапай быстрее!';
+  openMG(title,desc);
+  setMGTimer(15);
+  let score=0,target=30;
+  const content=document.getElementById('mg-content');
+  const icon=isHospital?'💊':'🔩';
+  const accent=isHospital?'var(--red)':'var(--gold)';
+  content.innerHTML=`
+    <div id="mg-bolt">
+      <div style="font-size:12px;color:var(--muted);text-align:center">Прогресс: <span id="bolt-count">0</span>/${target}</div>
+      <div class="bolt-target" id="bolt-btn" onclick="boltTap()">${isHospital?'💊':'🔧'}</div>
+      <div class="bolt-progress"><div class="bolt-progress-fill" id="bpf" style="width:0%;background:${accent}"></div></div>
+      <div class="bolt-label" id="bolt-lbl">Нажимай!</div>
+    </div>`;
+  let shake=false;
+  window.boltTap=function(){
+    score++;
+    document.getElementById('bolt-count').textContent=Math.min(score,target);
+    const pct=Math.min(100,score/target*100);
+    document.getElementById('bpf').style.width=pct+'%';
+    const btn=document.getElementById('bolt-btn');
+    btn.classList.add('flash');setTimeout(()=>btn.classList.remove('flash'),250);
+    if(score===target){document.getElementById('bolt-lbl').textContent='⚡ ОТЛИЧНО!';target+=20;}
+    else if(score%10===0){document.getElementById('bolt-lbl').textContent=['💪 Так держать!','🔥 Горячо!','⚡ Быстрее!','🏆 Профи!'][Math.floor(Math.random()*4)];}
+    setMGScore(score);
+  };
+  startMGTimer(()=>{
+    const reward=isHospital?0:Math.floor(score*2)+60;
+    const energyGain=isHospital?Math.min(40,score):0;
+    const foodGain=isHospital?Math.min(30,Math.floor(score*.5)):0;
+    showMGResult(score>25?'🏆':icon,
+      score>25?'МАСТЕР!':'ГОТОВО',
+      `Сделано: ${score} операций`,
+      isHospital?`+${energyGain} ⚡  +${foodGain} 🍔  −150 🪙`:`+${reward} 🪙  −15 ⚡`,
+      ()=>{
+        if(isHospital){if(G.coins>=150){G.coins-=150;G.energy=Math.min(100,G.energy+energyGain);G.food=Math.min(100,G.food+foodGain);}else toast('Не хватает монет!');}
+        else{G.coins+=reward;G.energy=Math.max(0,G.energy-15);}
+        updateHUD();toast(isHospital?`💊 Восстановился!`:`🔧 +${reward} 🪙`);
+      });
+  });
+}
+
+// ══════════════════════════════════════
+//   📊 QUIZ (Bank / University)
+// ══════════════════════════════════════
+const QUIZ_POOL=[
+  {q:'2 + 2 × 2 = ?',a:'6',w:['4','8','5']},
+  {q:'10% от 1000?',a:'100',w:['10','200','50']},
+  {q:'Что такое депозит?',a:'Вклад в банк',w:['Долг','Штраф','Кредит']},
+  {q:'Если купить за 80 и продать за 100, прибыль?',a:'20',w:['80','180','10']},
+  {q:'Инфляция — это...',a:'Рост цен',w:['Снижение цен','Рост зарплат','Новый налог']},
+  {q:'500 × 3 - 200 = ?',a:'1300',w:['1500','700','1100']},
+  {q:'Что значит ВВП?',a:'Валовой внутренний продукт',w:['Вид вкладного плана','Высокий валютный показатель','Вклад в государство']},
+  {q:'Кредит 600 🪙, ставка 10%. Долг?',a:'660',w:['610','700','600']},
+  {q:'Сколько часов в сутках?',a:'24',w:['12','48','36']},
+  {q:'Рентабельность — это...',a:'Прибыльность бизнеса',w:['Тип кредита','Вид налога','Курс валюты']},
+];
+function launchQuiz(zid,isUniver=false){
+  const title=isUniver?'🎓 ЭКЗАМЕН':'🏦 ФИНАНСОВЫЙ ТЕСТ';
+  const desc=isUniver?'Ответь на 5 вопросов правильно!':'Проверь финансовую грамотность!';
+  openMG(title,desc);
+  setMGTimer(30);
+  let score=0,qIdx=0,correct=0;
+  const pool=[...QUIZ_POOL].sort(()=>Math.random()-.5).slice(0,5);
+
+  function showQ(){
+    if(qIdx>=pool.length){endQuiz();return;}
+    const q=pool[qIdx];
+    const opts=[q.a,...q.w].sort(()=>Math.random()-.5);
+    document.getElementById('mg-content').innerHTML=`
+      <div id="mg-quiz">
+        <div class="quiz-q">Вопрос ${qIdx+1}/5:<br>${q.q}</div>
+        <div class="quiz-opts">
+          ${opts.map(o=>`<button class="quiz-opt" onclick="quizAns('${o.replace(/'/g,"\\'")}','${q.a.replace(/'/g,"\\'")}',this)">${o}</button>`).join('')}
+        </div>
+      </div>`;
+  }
+  window.quizAns=function(chosen,answer,btn){
+    document.querySelectorAll('.quiz-opt').forEach(b=>b.onclick=null);
+    if(chosen===answer){
+      btn.classList.add('correct');score+=100;correct++;setMGScore(score);
+    } else {
+      btn.classList.add('wrong');
+      document.querySelectorAll('.quiz-opt').forEach(b=>{if(b.textContent===answer)b.classList.add('correct');});
+    }
+    qIdx++;setTimeout(showQ,800);
+  };
+  function endQuiz(){
+    stopMGTimer();
+    const reward=isUniver?0:correct*80;
+    const eduBonus=isUniver?correct*20:0;
+    showMGResult(correct>=4?'🏆':correct>=2?'📊':'📉',
+      correct>=4?'ОТЛИЧНО!':correct>=2?'НЕПЛОХО':'УЧИСЬ!',
+      `Правильных: ${correct}/5`,
+      isUniver?`+${eduBonus} 🪙 стипендия  −40 🪙 учёба`:`+${reward} 🪙`,
+      ()=>{
+        if(isUniver){if(G.coins>=40){G.coins=G.coins-40+eduBonus;}else toast('Не хватает на учёбу!');}
+        else G.coins+=reward;
+        updateHUD();toast(isUniver?`🎓 Учёба окончена!`:`🏦 +${reward} 🪙`);
+      });
+  }
+  showQ();
+  startMGTimer(endQuiz);
+}
+
+// ══════════════════════════════════════
+//   😴 SLEEP (Home)
+// ══════════════════════════════════════
+function launchSleep(zid){
+  const isHome=zid===G.homeId;
+  if(!isHome){
+    // Rent apartment
+    const rents={towers:120,apt1:60};
+    const rent=rents[zid]||60;
+    // use bolt minigame for "moving in" paperwork
+    openMG('🏠 ОФОРМЛЕНИЕ АРЕНДЫ','Заполни документы — тапай быстрее!');
+    setMGTimer(10);
+    let score=0;
+    document.getElementById('mg-content').innerHTML=`
+      <div id="mg-bolt">
+        <div style="font-size:12px;color:var(--muted);text-align:center">Документов заполнено: <span id="bolt-count">0</span>/20</div>
+        <div class="bolt-target" id="bolt-btn" onclick="boltTap()">📝</div>
+        <div class="bolt-progress"><div class="bolt-progress-fill" id="bpf" style="width:0%"></div></div>
+        <div class="bolt-label" id="bolt-lbl">Подписывай!</div>
+      </div>`;
+    window.boltTap=function(){
+      score++;
+      document.getElementById('bolt-count').textContent=Math.min(score,20);
+      document.getElementById('bpf').style.width=Math.min(100,score/20*100)+'%';
+      document.getElementById('bolt-btn').classList.add('flash');
+      setTimeout(()=>document.getElementById('bolt-btn').classList.remove('flash'),250);
+      setMGScore(score);
+    };
+    startMGTimer(()=>{
+      if(score>=10){
+        showMGResult('🏠','ДОГОВОР ПОДПИСАН!',`Аренда: ${rent} 🪙/нед`,`−${rent} 🪙`,
+          ()=>{G.homeId=zid;G.rentCost=rent;G.rentDue=7;refreshHomeHL();updateHUD();toast(`🏠 Снял жильё!`);});
+      } else {
+        showMGResult('❌','НЕ УСПЕЛ','Попробуй ещё раз','',()=>{});
+      }
+    });
+    return;
+  }
+
+  // Sleep minigame — tap at the right moment
+  openMG('😴 ЗАСЫПАЙ','Нажми СПАТЬ в нужный момент — когда полоска в зелёной зоне!');
+  setMGTimer(8);
+  let score=0;
+  const content=document.getElementById('mg-content');
+  content.innerHTML=`
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 16px;width:100%">
+      <div style="width:100%;max-width:340px;height:36px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;position:relative">
+        <div id="sleep-zone" style="position:absolute;left:35%;width:30%;height:100%;background:rgba(0,230,118,.25);border-radius:99px"></div>
+        <div id="sleep-needle" style="position:absolute;top:0;bottom:0;width:6px;border-radius:99px;background:#00d4ff;box-shadow:0 0 10px #00d4ff;animation:needleSweep 1.2s ease-in-out infinite alternate"></div>
+      </div>
+      <style>@keyframes needleSweep{0%{left:4%}100%{left:92%}}</style>
+      <button onclick="sleepTap()" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);border:none;border-radius:50px;padding:16px 44px;font-family:'Orbitron',monospace;font-size:13px;color:#fff;cursor:pointer;box-shadow:0 0 20px rgba(124,58,237,.4)">😴 СПАТЬ</button>
+      <div id="sleep-result" style="font-size:13px;font-weight:800;height:20px;text-align:center"></div>
+      <div style="font-size:10px;color:var(--muted)">Попаданий в зону: <span id="sleep-hits">0</span>/3</div>
+    </div>`;
+
+  let hits=0;
+  window.sleepTap=function(){
+    const needle=document.getElementById('sleep-needle');
+    const style=getComputedStyle(needle);
+    const leftPct=parseFloat(needle.style.left||'0')||
+      (parseFloat(style.animationDelay||'0')>0?95:parseFloat(style.left));
+    // get actual animated position via getBoundingClientRect
+    const nr=needle.getBoundingClientRect();
+    const ar=needle.parentElement.getBoundingClientRect();
+    const pos=(nr.left-ar.left)/ar.width*100;
+    if(pos>=35&&pos<=65){
+      hits++;score+=100;
+      document.getElementById('sleep-result').textContent='✅ Попал!';
+      document.getElementById('sleep-result').style.color='var(--green)';
+    } else {
+      document.getElementById('sleep-result').textContent='❌ Мимо!';
+      document.getElementById('sleep-result').style.color='var(--red)';
+    }
+    document.getElementById('sleep-hits').textContent=hits;
+    setMGScore(score);
+    if(hits>=3){stopMGTimer();doSleep(hits);}
+  };
+
+  startMGTimer(()=>doSleep(hits));
+
+  function doSleep(h){
+    const energyGain=30+h*10;
+    showMGResult(h>=3?'😊':'😐',h>=3?'СЛАДКИЙ СОН!':'НЕМНОГО ПОСПАЛ',
+      h>=3?'Попал 3 раза в зону!':'Плохо засыпал...',
+      `+${energyGain} ⚡  −4 🍔`,
+      ()=>{
+        document.getElementById('slpinfo').textContent=`+${energyGain} ⚡ · до 08:00`;
+        document.getElementById('slp').classList.add('on');
+        G.isSleeping=true;
+        setTimeout(()=>{
+          G.energy=Math.min(100,G.energy+energyGain);G.food=Math.max(0,G.food-4);
+          G.hour=8;G.minute=0;G.isSleeping=false;
+          document.getElementById('slp').classList.remove('on');
+          toast(`☀️ Доброе утро! +${energyGain} ⚡`);updateHUD();
+        },2500);
+      });
+  }
+}
+
+// ══════════════════════════════
+// TOAST
+// ══════════════════════════════
+let tt=null;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  if(tt)clearTimeout(tt);
+  tt=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ══════════════════════════════
+// TICKER
+// ══════════════════════════════
+const MSGS=[
+  {n:'Alex',m:'Прошёл работу на PERFECT!'},
+  {n:'Мария',m:'Собрала 5 рядов в кафе 🍅'},
+  {n:'BossMan',m:'Поймал 20 продуктов за раз'},
+  {n:'Nikita',m:'Ответил 5/5 в банке! +400🪙'},
+  {n:'Lena',m:'Закрутил 50 болтов в сервисе'},
+  {n:'Admin',m:'Новые мини-игры скоро!'},
+  {n:'Trader',m:'Спать умею на PERFECT 😎'},
+];
+function buildTicker(){
+  const el=document.getElementById('tki');
+  const all=[...MSGS,...MSGS];
+  el.innerHTML=all.map(m=>`<span class="tm"><span class="tn">${m.n}: </span><span class="tx">${m.m}</span></span>`).join('');
+}
+
+// ══════════════════════════════
+// START
+// ══════════════════════════════
+function startGame(){
+  document.getElementById('welcome').classList.add('out');
+  buildZones();buildTicker();
+  const vw=window.innerWidth,vh=window.innerHeight;
+  msc=Math.max(.4,Math.min(.8,vw/IMG_W));
+  const c=zoneCenter(G.homeId);
+  mx=vw/2-c.x*msc;my=vh/2-c.y*msc;
+  clampTx();applyTx();syncPlayer(false);
+  updateHUD();startLoop();
+  setTimeout(()=>toast('🏙️ Нажми на здание для мини-игры!'),700);
+}
+
+if(window.Telegram?.WebApp){
+  Telegram.WebApp.ready();Telegram.WebApp.expand();
+  const u=Telegram.WebApp.initDataUnsafe?.user;
+  if(u?.first_name){G.name=u.first_name.toUpperCase();document.getElementById('hname').textContent=G.name;}
+}
+window.addEventListener('contextmenu',e=>e.preventDefault());
+</script>
+</body>
+</html>
